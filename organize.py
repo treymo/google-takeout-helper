@@ -34,6 +34,9 @@ PARSER.add_argument('--photos_dir', type=dir_path,
                     'archives (i.e. one or multiple zip file)')
 PARSER.add_argument('--mbox_file',
                     help='The mbox file with Gmail takeout data.')
+PARSER.add_argument('--maps_lists_dir', type=dir_path,
+                    help='The directory containing the Google Maps saved '
+                    'list CSV files from a Saved takeout archive.')
 
 
 def _maybe_organize_photos_takeout(takeout_dir):
@@ -62,10 +65,20 @@ def _maybe_extract_email_attachments(mbox_file_path):
         print('Invalid (or no) .mbox path specified. Not extracting email '
               'attachments.')
 
+
+def _maybe_extract_maps_lists(lists_dir):
+    if not lists_dir:
+        print('No Maps saved lists directory specified. Not converting saved '
+              'lists.')
+        return
+    import maps
+    maps.extract_saved_lists(lists_dir)
+
 def main():
     args = PARSER.parse_args()
     _maybe_organize_photos_takeout(args.photos_dir)
     _maybe_extract_email_attachments(args.mbox_file)
+    _maybe_extract_maps_lists(args.maps_lists_dir)
 
 if __name__ == '__main__':
     main()
