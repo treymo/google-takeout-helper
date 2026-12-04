@@ -3,6 +3,7 @@ Module for converting Google Maps saved lists to KML files.
 """
 
 import csv
+import math
 import os
 import re
 import xml.etree.ElementTree as ET
@@ -10,6 +11,43 @@ import xml.etree.ElementTree as ET
 KML_NAMESPACE = 'http://www.opengis.net/kml/2.2'
 _DROPPED_PIN_URL = re.compile(
     r'/maps/search/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$')
+_FEATURE_ID = re.compile(r'(0x[0-9a-f]+):0x[0-9a-f]+')
+# The tables and the decode port S2CellId::ToPointRaw from s2geometry v0.11.1:
+# https://github.com/google/s2geometry/tree/v0.11.1/src/s2
+_POS_TO_IJ = ((0, 1, 3, 2), (0, 2, 3, 1), (3, 2, 0, 1), (3, 1, 0, 2))
+_POS_TO_ORIENTATION = (1, 0, 0, 3)
+_MAX_LEVEL = 30
+
+
+def _st_to_uv(s):
+    if s >= 0.5:
+        return (4 * s * s - 1) / 3
+    return (1 - 4 * (1 - s) * (1 - s)) / 3
+
+
+def _cell_id_to_lat_lng(cell_id):
+    """Returns the centre of an S2 cell as (latitude, longitude) degrees."""
+    face = cell_id >> 61
+    orientation = face & 1
+    i = j = 0
+    for level in range(1, _MAX_LEVEL + 1):
+        position = (cell_id >> (61 - 2 * level)) & 3
+        ij = _POS_TO_IJ[orientation][position]
+        i = (i << 1) | (ij >> 1)
+        j = (j << 1) | (ij & 1)
+        orientation ^= _POS_TO_ORIENTATION[position]
+    if cell_id & 1:
+        delta = 1
+    elif (i ^ (cell_id >> 2)) & 1:
+        delta = 2
+    else:
+        delta = 0
+    u = _st_to_uv((2 * i + delta) / (1 << 31))
+    v = _st_to_uv((2 * j + delta) / (1 << 31))
+    x, y, z = ((1, u, v), (-u, 1, v), (-u, -v, 1),
+               (-1, -v, -u), (v, -1, -u), (v, u, -1))[face]
+    return (math.degrees(math.atan2(z, math.hypot(x, y))),
+            math.degrees(math.atan2(y, x)))
 
 
 def _read_list(csv_path):
@@ -36,11 +74,18 @@ def _read_list(csv_path):
 
 
 def _coordinates_from_url(url):
-    """Returns the (latitude, longitude) in a dropped-pin URL, or None."""
+    """Returns the (latitude, longitude) of a pin or place URL, or None."""
     match = _DROPPED_PIN_URL.search(url)
-    if not match:
-        return None
-    return float(match.group(1)), float(match.group(2))
+    if match:
+        return float(match.group(1)), float(match.group(2))
+    match = _FEATURE_ID.search(url)
+    if match:
+        cell_id = int(match.group(1), 16)
+        # S2CellId::is_valid: the face is below 6, and the lowest set bit
+        # sits at an even position.
+        if cell_id >> 61 < 6 and cell_id & -cell_id & 0x1555555555555555:
+            return _cell_id_to_lat_lng(cell_id)
+    return None
 
 
 def _build_kml(list_name, placemarks):

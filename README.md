@@ -54,9 +54,9 @@
 
 * The `kml/` directory holds every place in the saved lists. Keep it out of git
   repositories and synced folders.
-* The script converts dropped pins, the rows whose URL holds coordinates. It
-  skips and prints each saved place whose URL holds a Google feature ID in place
-  of coordinates.
+* The script places each saved place at an approximate point decoded from the
+  Google feature ID in its URL. In a test of three landmarks, two pins fell
+  within 100 m of the landmark, and one fell 2.5 km away.
 * Starred places are in `Maps (your places)/Saved Places.json`, and Organic Maps
   [imports that file directly](https://organicmaps.app/news/2025-11-26/).
 * A second import of a list creates a duplicate list in Organic Maps. Delete the
