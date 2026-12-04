@@ -4,7 +4,6 @@ Tool for organizing and cleaning up Google takeout data.
 """
 
 import argparse
-import distutils.core
 import os
 
 
@@ -15,6 +14,17 @@ def dir_path(string):
     else:
         raise argparse.ArgumentTypeError(
             'Path "' + string + '" is not a directory.')
+
+
+def _strtobool(value):
+    """Converts a y/n style string to a bool, raising ValueError otherwise."""
+    value = value.lower()
+    if value in ('y', 'yes', 't', 'true', 'on', '1'):
+        return True
+    if value in ('n', 'no', 'f', 'false', 'off', '0'):
+        return False
+    raise ValueError('invalid truth value %r' % (value,))
+
 
 PARSER = argparse.ArgumentParser(description=('Tool for processing and '
                                               'organizing Google takeout '
@@ -33,7 +43,7 @@ def _maybe_organize_photos_takeout(takeout_dir):
         return
     else:
         organize_photos = input('Organize Photos takeout archives? y/n: ')
-        organize_photos = distutils.util.strtobool(organize_photos)
+        organize_photos = _strtobool(organize_photos)
         if not organize_photos:
             return
     import photos
@@ -44,7 +54,7 @@ def _maybe_extract_email_attachments(mbox_file_path):
     if (mbox_file_path and os.path.isfile(mbox_file_path) and
             mbox_file_path.endswith('.mbox')):
         answer = input('Extract mailbox attachments? y/n: ')
-        answer = distutils.util.strtobool(answer)
+        answer = _strtobool(answer)
         if answer:
             import mail
             mail.extract_mail_attachments(mbox_file_path)
