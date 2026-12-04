@@ -38,7 +38,7 @@ def _unarchive_archives(takeout_dir):
                 zip_ref.extractall(takeout_dir)
         else:
             my_tar = tarfile.open(archive)
-            my_tar.extractall(takeout_dir)
+            my_tar.extractall(takeout_dir, filter='data')
             my_tar.close()
 
 
