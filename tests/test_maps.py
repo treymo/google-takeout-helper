@@ -26,12 +26,46 @@ class CoordinatesFromUrlTest(unittest.TestCase):
             (PIN_URL, (48.8584, 2.2945)),
             ('https://www.google.com/maps/search/-33.8568,-73.9857',
              (-33.8568, -73.9857)),
-            (PLACE_URL, None),
             (SEARCH_URL, None),
+            ('https://www.google.com/maps/place/Cafe/data=!4m2!3m1!1s0x0:0x1d',
+             None),
+            ('https://www.google.com/maps/place/Cafe/data=!4m2!3m1!1s'
+             '0xf000000000000001:0x1d', None),
         ]
         for url, expected in cases:
             with self.subTest(url=url):
                 self.assertEqual(maps._coordinates_from_url(url), expected)
+
+    def test_place_url_decodes_near_the_place(self):
+        # https://en.wikipedia.org/wiki/Empire_State_Building states
+        # (40.7484, -73.9857).
+        lat, lng = maps._coordinates_from_url(PLACE_URL)
+        self.assertAlmostEqual(lat, 40.7484, delta=0.001)
+        self.assertAlmostEqual(lng, -73.9857, delta=0.001)
+
+
+class CellIdToLatLngTest(unittest.TestCase):
+
+    def test_published_vector(self):
+        # https://pypi.org/project/s2cell/ states this cell ID and point.
+        lat, lng = maps._cell_id_to_lat_lng(3383781119341101056)
+        self.assertAlmostEqual(lat, -10.452552407574101, delta=1e-6)
+        self.assertAlmostEqual(lng, 105.6412526632361, delta=1e-6)
+
+    def test_face_centres(self):
+        cases = [
+            (0, 0, 0), (1, 0, 90), (2, 90, None),
+            (3, 0, 180), (4, 0, -90), (5, -90, None),
+        ]
+        for face, lat, lng in cases:
+            with self.subTest(face=face):
+                got_lat, got_lng = maps._cell_id_to_lat_lng(
+                    (2 * face + 1) << 60)
+                self.assertAlmostEqual(got_lat, lat, delta=1e-6)
+                if lng == 180:
+                    self.assertAlmostEqual(abs(got_lng), 180, delta=1e-6)
+                elif lng is not None:
+                    self.assertAlmostEqual(got_lng, lng, delta=1e-6)
 
 
 class ReadListTest(unittest.TestCase):
