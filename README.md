@@ -44,3 +44,20 @@
 
 1.  Download the `.mbox` archive with Gmail data
 2.  Run `./organize.py --mbox_file <path to .mbox file>`
+
+## Convert Google Maps saved lists to KML files for Organic Maps
+
+1. Download the Google Takeout archive for the *Saved* product, and extract it.
+1. Run `./organize.py --maps_lists_dir <directory that holds the list .csv files>`.
+   The script writes one KML file per list to `kml/` inside that directory.
+1. Import each `.kml` file into Organic Maps. Each file becomes one list.
+
+* The `kml/` directory holds every place in the saved lists. Keep it out of git
+  repositories and synced folders.
+* The script converts dropped pins, the rows whose URL holds coordinates. It
+  skips and prints each saved place whose URL holds a Google feature ID in place
+  of coordinates.
+* Starred places are in `Maps (your places)/Saved Places.json`, and Organic Maps
+  [imports that file directly](https://organicmaps.app/news/2025-11-26/).
+* A second import of a list creates a duplicate list in Organic Maps. Delete the
+  old list before importing an updated file.
