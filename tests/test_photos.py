@@ -5,23 +5,11 @@ import pathlib
 import sys
 import tarfile
 import tempfile
-import types
 import unittest
 import zipfile
 from unittest import mock
 
-
-def _fake_strtobool(answer):
-    return int(answer == 'y')
-
-
-# photos.py imports distutils, which Python 3.12 removed.
-distutils_stub = types.ModuleType('distutils')
-distutils_stub.util = types.SimpleNamespace(strtobool=_fake_strtobool)
-with mock.patch.dict(sys.modules, {
-        'distutils': distutils_stub,
-        'distutils.core': types.ModuleType('distutils.core')}):
-    import photos
+import photos
 
 
 def _make_archive(path, names):

@@ -6,10 +6,11 @@ WARNING: organize_photos_takeout deletes every JSON metadata file under
 Takeout/Google Photos without a prompt.
 """
 
-import distutils.core
 import os
 import tarfile
 import zipfile
+
+import organize
 
 
 # Path to the Google Photos data directory in the extracted takeout data.
@@ -78,10 +79,10 @@ def organize_photos_takeout(takeout_dir):
     _unarchive_archives(takeout_dir)
 
     answer = input('Convert HEIC to JPG and keep original? y/n: ')
-    answer = distutils.util.strtobool(answer)
+    answer = organize._strtobool(answer)
     if answer:
         _convert_heic_files(takeout_dir)
 
     answer = input('Delete all takeout archives? y/n: ')
-    answer = distutils.util.strtobool(answer)
+    answer = organize._strtobool(answer)
     _clean_up(takeout_dir, answer)
