@@ -1,6 +1,7 @@
 import contextlib
 import io
 import os
+import re
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -84,6 +85,24 @@ class BuildKmlTest(unittest.TestCase):
         self.assertEqual(
             placemark.findtext('kml:Point/kml:coordinates', namespaces=NS),
             '2.2945,48.8584')
+
+    def test_build_kml_list_style(self):
+        row = {'title': 'Cafe', 'note': '', 'comment': '', 'url': 'u1'}
+        cases = [
+            ('Want to go', '#placemark-green', []),
+            ('Travel plans', '#placemark-blue', [b'Airport']),
+            ('Trip', None, []),
+        ]
+        for list_name, style_url, icons in cases:
+            with self.subTest(list_name=list_name):
+                kml = maps._build_kml(list_name, [(row, (48.8584, 2.2945))])
+                placemark = ET.fromstring(kml).find(
+                    'kml:Document/kml:Placemark', NS)
+                self.assertEqual(
+                    placemark.findtext('kml:styleUrl', namespaces=NS),
+                    style_url)
+                self.assertEqual(
+                    re.findall(rb'<mwm:icon>(\w+)</mwm:icon>', kml), icons)
 
 
 class ExtractSavedListsTest(unittest.TestCase):

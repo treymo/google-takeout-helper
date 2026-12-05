@@ -43,17 +43,40 @@ def _coordinates_from_url(url):
     return float(match.group(1)), float(match.group(2))
 
 
+_ORGANIC_MAPS_NAMESPACE = 'https://omaps.app'
+# Takeout omits list icons
+# (https://developers.google.com/data-portability/schema-reference/save), so
+# each default Google Maps list takes an Organic Maps color and icon from
+# https://github.com/organicmaps/organicmaps/blob/2026.12.02-5-android/libs/kml/types.hpp
+_PIN_STYLE_BY_LIST_NAME = {
+    'Favorites': ('red', None),
+    'Want to go': ('green', None),
+    'Travel plans': ('blue', 'Airport'),
+}
+
+
 def _build_kml(list_name, placemarks):
     """Returns a KML document with one placemark per (row, coordinates)."""
     kml = ET.Element('kml', xmlns=KML_NAMESPACE)
     document = ET.SubElement(kml, 'Document')
     ET.SubElement(document, 'name').text = list_name
+    color, icon = _PIN_STYLE_BY_LIST_NAME.get(list_name, (None, None))
     for row, (latitude, longitude) in placemarks:
         placemark = ET.SubElement(document, 'Placemark')
         ET.SubElement(placemark, 'name').text = row['title']
         ET.SubElement(placemark, 'description').text = '\n'.join(
             value for value in (row['note'], row['comment'], row['url'])
             if value)
+        if color:
+            ET.SubElement(placemark, 'styleUrl').text = '#placemark-' + color
+        if icon:
+            extended_data = ET.SubElement(
+                placemark, 'ExtendedData',
+                {'xmlns:mwm': _ORGANIC_MAPS_NAMESPACE})
+            # Organic Maps compares the literal tag "mwm:icon", so the tag
+            # cannot carry the prefix ElementTree writes for a {namespace} tag:
+            # https://github.com/organicmaps/organicmaps/blob/2026.12.02-5-android/libs/kml/serdes.cpp#L1511-L1513
+            ET.SubElement(extended_data, 'mwm:icon').text = icon
         point = ET.SubElement(placemark, 'Point')
         ET.SubElement(point, 'coordinates').text = '%s,%s' % (longitude,
                                                               latitude)
