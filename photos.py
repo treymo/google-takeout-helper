@@ -2,13 +2,11 @@
 This module extracts and does some simple cleanup of Google Photos takeout
 archives.
 
-WARNING: This module assumes all JSON metadata files aren't useful and deletes
-them by default.
+WARNING: organize_photos_takeout deletes every JSON metadata file under
+Takeout/Google Photos without a prompt.
 """
 
-import argparse
 import distutils.core
-import fnmatch
 import os
 import tarfile
 import zipfile
@@ -21,12 +19,18 @@ PHOTOS_SUBDIR = ('Takeout', 'Google Photos')
 
 def _list_takeout_archives(takeout_dir):
     """Lists the full path of all Google Takeout archives."""
-    dir_files = []
-    for filename in os.listdir(takeout_dir):
-        if filename.startswith("takeout") and (filename.endswith(".zip") or
-                                               filename.endswith(".tgz")):
-            dir_files.append(os.path.join(takeout_dir, filename))
-    return dir_files
+    return [os.path.join(takeout_dir, filename)
+            for filename in os.listdir(takeout_dir)
+            if filename.startswith('takeout') and
+            filename.endswith(('.zip', '.tgz'))]
+
+
+def _list_photos_files(takeout_dir, suffix):
+    """Lists the full path of each Photos data file ending with suffix."""
+    return [os.path.join(dirpath, name)
+            for dirpath, _, filenames in os.walk(os.path.join(takeout_dir,
+                                                              *PHOTOS_SUBDIR))
+            for name in filenames if name.endswith(suffix)]
 
 
 def _unarchive_archives(takeout_dir):
@@ -37,39 +41,28 @@ def _unarchive_archives(takeout_dir):
             with zipfile.ZipFile(archive, 'r') as zip_ref:
                 zip_ref.extractall(takeout_dir)
         else:
-            my_tar = tarfile.open(archive)
-            my_tar.extractall(takeout_dir, filter='data')
-            my_tar.close()
+            with tarfile.open(archive) as tar:
+                tar.extractall(takeout_dir, filter='data')
 
 
 def _convert_heic_files(takeout_dir):
     """Convert HEIC files to JPG in place and keep the original."""
     from wand.image import Image
-    for dirpath, _, filenames in os.walk(os.path.join(takeout_dir,
-                                                      *PHOTOS_SUBDIR)):
-        heic_files = [os.path.join(dirpath, name) for name in filenames if
-                      name.endswith('.HEIC')]
-
-        for heic_file in heic_files:
-            with Image(filename=heic_file) as original:
-                with original.convert('jpeg') as converted:
-                    jpg_file = os.path.splitext(heic_file)[0] + '.jpg'
-                    print('Saved converted JPG: ', jpg_file)
-                    converted.save(filename=jpg_file)
+    for heic_file in _list_photos_files(takeout_dir, '.HEIC'):
+        with Image(filename=heic_file) as original:
+            with original.convert('jpeg') as converted:
+                jpg_file = os.path.splitext(heic_file)[0] + '.jpg'
+                print('Saved converted JPG: ', jpg_file)
+                converted.save(filename=jpg_file)
 
 
 def _delete_metadata_files(takeout_dir):
     """Deletes all metadata files in the Photos data."""
-    for dirpath, _, filenames in os.walk(os.path.join(takeout_dir,
-                                                      *PHOTOS_SUBDIR)):
-        metadata_files = [os.path.join(dirpath, name) for name in filenames if
-                          name.endswith('.json')]
-
-        for metadata_file in metadata_files:
-            os.remove(metadata_file)
+    for metadata_file in _list_photos_files(takeout_dir, '.json'):
+        os.remove(metadata_file)
 
 
-def _clean_up(takeout_dir, delete_archives=False):
+def _clean_up(takeout_dir, delete_archives):
     """Cleans up extra files and the compressed archives."""
     _delete_metadata_files(takeout_dir)
     if delete_archives:
@@ -89,7 +82,6 @@ def organize_photos_takeout(takeout_dir):
     if answer:
         _convert_heic_files(takeout_dir)
 
-    # Clean up.
     answer = input('Delete all takeout archives? y/n: ')
     answer = distutils.util.strtobool(answer)
     _clean_up(takeout_dir, answer)
