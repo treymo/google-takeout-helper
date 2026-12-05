@@ -67,3 +67,7 @@ From the repository root, run `python3 -m unittest discover -s tests -v`.
   [imports that file directly](https://organicmaps.app/news/2025-11-26/).
 * A second import of a list creates a duplicate list in Organic Maps. Delete the
   old list before importing an updated file.
+* Google Takeout does not export list icons. The script colors each Favorites
+  pin red, each Want to go pin green, and each Travel plans pin blue with the
+  airport icon. It matches those English list names, so a pin in any other list,
+  or in a list exported under a translated name, shows the Organic Maps default.
